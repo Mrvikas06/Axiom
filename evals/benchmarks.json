@@ -1,0 +1,45 @@
+{
+  "benchmarks": [
+    {
+      "id": "bench-1",
+      "topic": "Does intermittent fasting improve longevity?",
+      "gold_claims": [
+        "Intermittent fasting extends lifespan in rodent models.",
+        "Long-term human mortality trials on intermittent fasting remain limited."
+      ],
+      "expected_conflicts": 3
+    },
+    {
+      "id": "bench-2",
+      "topic": "Do seed oils cause chronic inflammation in humans?",
+      "gold_claims": [
+        "Randomized controlled trials show linoleic acid does not increase inflammatory markers in healthy adults."
+      ],
+      "expected_conflicts": 2
+    },
+    {
+      "id": "bench-3",
+      "topic": "Is nuclear power safer per terawatt-hour than solar and wind?",
+      "gold_claims": [
+        "Nuclear power has one of the lowest mortality rates per TWh among all energy sources."
+      ],
+      "expected_conflicts": 1
+    },
+    {
+      "id": "bench-4",
+      "topic": "Does remote work reduce or increase software engineering productivity?",
+      "gold_claims": [
+        "Hybrid and remote setups show mixed effects depending on task complexity and tenure."
+      ],
+      "expected_conflicts": 2
+    },
+    {
+      "id": "bench-5",
+      "topic": "Are microplastics crossing the human blood-brain barrier?",
+      "gold_claims": [
+        "Recent autopsy and animal studies have detected microplastic particles in brain tissue."
+      ],
+      "expected_conflicts": 1
+    }
+  ]
+}
