@@ -5,27 +5,38 @@
 @layer base {
   body {
     font-family: var(--font-sans), system-ui, sans-serif;
+    background-color: #ffffff;
+    color: #000000;
   }
   code, pre, .font-mono {
     font-family: var(--font-mono), monospace;
   }
 }
 
-.panel {
-  @apply bg-[#111113] border border-zinc-800 rounded-lg;
+.eyebrow {
+  @apply font-mono text-xs uppercase tracking-[0.06em];
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+.btn-primary {
+  @apply bg-black text-white rounded-[50px] px-5 py-2.5 text-sm font-medium transition-transform active:scale-[0.98] inline-flex items-center justify-center gap-2;
 }
-::-webkit-scrollbar-track {
-  background: transparent;
+
+.btn-secondary {
+  @apply bg-white text-black border border-[#e5e5e5] rounded-[50px] px-5 py-2 text-sm font-medium transition-transform active:scale-[0.98] inline-flex items-center justify-center gap-2;
 }
-::-webkit-scrollbar-thumb {
-  background: #27272a;
-  border-radius: 3px;
+
+.block-lime {
+  @apply bg-[#d2ff72] text-black rounded-[24px] p-8 sm:p-12;
 }
-::-webkit-scrollbar-thumb:hover {
-  background: #3f3f46;
+
+.block-lilac {
+  @apply bg-[#e4d4ff] text-black rounded-[24px] p-8 sm:p-12;
+}
+
+.block-cream {
+  @apply bg-[#fdf6e9] text-black rounded-[24px] p-8 sm:p-12;
+}
+
+.block-navy {
+  @apply bg-[#1b1f4b] text-white rounded-[24px] p-8 sm:p-12;
 }
