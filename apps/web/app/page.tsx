@@ -50,6 +50,32 @@ interface ReportSection {
   section_confidence: number;
 }
 
+interface SourceItem {
+  id: string;
+  url: string;
+  domain: string;
+  title: string;
+  source_type: string;
+  credibility_score: number;
+  origin_group_id: string;
+}
+
+interface EvidenceItem {
+  id: string;
+  quote: string;
+  stance: string;
+  audit_passed: boolean;
+  source?: SourceItem;
+}
+
+interface ClaimItem {
+  id: string;
+  text: string;
+  status: string;
+  confidence: number;
+  evidence_items: EvidenceItem[];
+}
+
 export default function AxiomPage() {
   const [tab, setTab] = useState<"mission" | "evidence" | "report">("mission");
   const [runs, setRuns] = useState<Run[]>([]);
@@ -62,6 +88,9 @@ export default function AxiomPage() {
   const [selectedNode, setSelectedNode] = useState<Node | null>(null);
   const [conflicts, setConflicts] = useState<Conflict[]>([]);
   const [sections, setSections] = useState<ReportSection[]>([]);
+  const [claims, setClaims] = useState<ClaimItem[]>([]);
+  const [sources, setSources] = useState<SourceItem[]>([]);
+  const [claimFilter, setClaimFilter] = useState<string>("all");
   const [isLaunching, setIsLaunching] = useState(false);
 
   const loadRuns = async () => {
@@ -85,11 +114,13 @@ export default function AxiomPage() {
     if (!activeRun) return;
     const fetchDetails = async () => {
       try {
-        const [gRes, cRes, rRes, eRes] = await Promise.all([
+        const [gRes, cRes, rRes, eRes, clRes, sRes] = await Promise.all([
           fetch(`${API_URL}/api/runs/${activeRun.id}/graph`),
           fetch(`${API_URL}/api/runs/${activeRun.id}/conflicts`),
           fetch(`${API_URL}/api/runs/${activeRun.id}/report`),
           fetch(`${API_URL}/api/runs/${activeRun.id}/events/history`),
+          fetch(`${API_URL}/api/runs/${activeRun.id}/claims`),
+          fetch(`${API_URL}/api/runs/${activeRun.id}/sources`),
         ]);
         if (gRes.ok) {
           const g = await gRes.json();
@@ -136,6 +167,8 @@ export default function AxiomPage() {
         if (cRes.ok) setConflicts(await cRes.json());
         if (rRes.ok) setSections(await rRes.json());
         if (eRes.ok) setEvents(await eRes.json());
+        if (clRes.ok) setClaims(await clRes.json());
+        if (sRes.ok) setSources(await sRes.json());
       } catch {
         // ignore
       }
@@ -328,6 +361,38 @@ export default function AxiomPage() {
               </div>
             </section>
 
+            {/* How AXIOM Works (Plain-English Guide) */}
+            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 border-t border-[#e5e5e5] pt-12">
+              {[
+                {
+                  step: "01 / PLAN",
+                  title: "Splits your question",
+                  desc: "Breaks complex topics into focused sub-questions so nothing is missed.",
+                },
+                {
+                  step: "02 / VERIFY",
+                  title: "2-Source Rule",
+                  desc: "A claim is only marked Verified if at least 2 independent sources agree.",
+                },
+                {
+                  step: "03 / COMPARE",
+                  title: "Flags conflicts",
+                  desc: "Instead of hiding disagreements, AXIOM classifies why sources conflict.",
+                },
+                {
+                  step: "04 / AUDIT",
+                  title: "No evidence, no sentence",
+                  desc: "Every quote is re-checked against the source. Hallucinations are deleted.",
+                },
+              ].map((item) => (
+                <div key={item.step} className="space-y-2">
+                  <p className="eyebrow">{item.step}</p>
+                  <h3 className="text-lg font-medium tracking-tight">{item.title}</h3>
+                  <p className="text-sm leading-relaxed">{item.desc}</p>
+                </div>
+              ))}
+            </section>
+
             {/* Cream Color-Block Section: Run History */}
             <section className="block-cream space-y-6">
               <div>
@@ -475,6 +540,97 @@ export default function AxiomPage() {
                 </div>
               </div>
             </div>
+
+            {/* Interactive Claims & Evidence Ledger */}
+            <section className="space-y-6 border-t border-[#e5e5e5] pt-12">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <p className="eyebrow">Evidence Ledger</p>
+                  <h2 className="text-2xl font-medium tracking-tight mt-1">
+                    All Extracted Claims ({claims.length})
+                  </h2>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {["all", "verified", "partial", "disputed", "unverified"].map((st) => (
+                    <button
+                      key={st}
+                      onClick={() => setClaimFilter(st)}
+                      className={`px-3.5 py-1.5 rounded-[50px] font-mono text-xs uppercase transition ${
+                        claimFilter === st ? "bg-black text-white" : "bg-[#f5f5f5] text-black"
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {claims
+                  .filter((c) => claimFilter === "all" || c.status === claimFilter)
+                  .slice(0, 12)
+                  .map((c) => (
+                    <div key={c.id} className="border border-[#e5e5e5] rounded-[16px] p-5 space-y-3 bg-white">
+                      <div className="flex items-center justify-between font-mono text-xs uppercase">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-[50px] ${
+                            c.status === "verified"
+                              ? "bg-[#d2ff72]"
+                              : c.status === "disputed"
+                              ? "bg-[#ffb4a2]"
+                              : "bg-[#fdf6e9]"
+                          }`}
+                        >
+                          {c.status}
+                        </span>
+                        <span>Confidence {Math.round(c.confidence * 100)}%</span>
+                      </div>
+                      <p className="text-base font-medium leading-snug">{c.text}</p>
+                      {c.evidence_items?.slice(0, 2).map((ev) => (
+                        <div key={ev.id} className="bg-[#f5f5f5] rounded-[8px] p-3 text-xs space-y-1">
+                          <p className="italic">&ldquo;{ev.quote}&rdquo;</p>
+                          {ev.source && (
+                            <div className="flex items-center justify-between font-mono text-[11px]">
+                              <span>{ev.source.domain} ({ev.source.credibility_score}/100)</span>
+                              <a href={ev.source.url} target="_blank" rel="noreferrer" className="underline">
+                                Source
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  ))}
+              </div>
+            </section>
+
+            {/* Source Reliability Appendix */}
+            <section className="block-cream space-y-6">
+              <div>
+                <p className="eyebrow">Sources</p>
+                <h2 className="text-2xl font-medium tracking-tight mt-1">
+                  Source Reliability Appendix ({sources.length})
+                </h2>
+              </div>
+              <div className="bg-white rounded-[16px] border border-[#e5e5e5] overflow-hidden">
+                <div className="grid grid-cols-12 gap-2 px-4 py-3 border-b border-[#e5e5e5] font-mono text-xs uppercase">
+                  <span className="col-span-5">Source</span>
+                  <span className="col-span-3">Domain</span>
+                  <span className="col-span-2">Type</span>
+                  <span className="col-span-2 text-right">Score</span>
+                </div>
+                {sources.map((s) => (
+                  <div key={s.id} className="grid grid-cols-12 gap-2 px-4 py-3 border-b border-[#efefef] last:border-0 text-sm items-center">
+                    <a href={s.url} target="_blank" rel="noreferrer" className="col-span-5 font-medium underline truncate">
+                      {s.title}
+                    </a>
+                    <span className="col-span-3 font-mono text-xs truncate">{s.domain}</span>
+                    <span className="col-span-2 font-mono text-xs uppercase">{s.source_type}</span>
+                    <span className="col-span-2 font-mono text-xs text-right font-semibold">{s.credibility_score}/100</span>
+                  </div>
+                ))}
+              </div>
+            </section>
 
             {/* Navy Color-Block Section: Conflicts */}
             <section className="block-navy space-y-6">
