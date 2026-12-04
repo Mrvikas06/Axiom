@@ -77,7 +77,7 @@ interface ClaimItem {
 }
 
 export default function AxiomPage() {
-  const [tab, setTab] = useState<"mission" | "evidence" | "report">("mission");
+  const [tab, setTab] = useState<"home" | "mission" | "evidence" | "report">("home");
   const [runs, setRuns] = useState<Run[]>([]);
   const [activeRun, setActiveRun] = useState<Run | null>(null);
   const [topic, setTopic] = useState("Does intermittent fasting improve longevity?");
@@ -160,7 +160,7 @@ export default function AxiomPage() {
           setEdges(
             g.edges.map((e: any) => ({
               ...e,
-              style: { stroke: e.label === "refutes" ? "#000000" : "#000000", strokeWidth: 1.5 },
+              style: { stroke: "#000000", strokeWidth: 1.5 },
             }))
           );
         }
@@ -226,13 +226,16 @@ export default function AxiomPage() {
 
   return (
     <div className="min-h-screen bg-white text-black">
-      {/* Sticky Top Nav */}
+      {/* Sticky Top Nav (56px) */}
       <header className="sticky top-0 z-30 bg-white border-b border-[#e5e5e5]">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-12 h-14 flex items-center justify-between">
           <div className="flex items-center gap-8">
-            <span className="text-lg font-bold tracking-tight">AXIOM</span>
-            <nav className="flex items-center gap-2">
+            <button onClick={() => setTab("home")} className="text-lg font-bold tracking-tight">
+              AXIOM
+            </button>
+            <nav className="hidden md:flex items-center gap-1">
               {[
+                { id: "home", label: "Overview" },
                 { id: "mission", label: "Research" },
                 { id: "evidence", label: "Graph" },
                 { id: "report", label: "Report" },
@@ -249,13 +252,18 @@ export default function AxiomPage() {
               ))}
             </nav>
           </div>
-          <button onClick={() => setTab("mission")} className="btn-primary hidden sm:inline-flex">
-            New Run
-          </button>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setTab("report")} className="btn-secondary hidden sm:inline-flex">
+              View Demo
+            </button>
+            <button onClick={() => setTab("mission")} className="btn-primary">
+              Start Research
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Black Marquee Strip */}
+      {/* Marquee Strip (36px) */}
       <div className="bg-black text-white h-9 flex items-center overflow-hidden">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-12 w-full flex items-center justify-between text-xs font-mono uppercase tracking-[0.08em]">
           <span>9-Agent Verification</span>
@@ -264,395 +272,438 @@ export default function AxiomPage() {
         </div>
       </div>
 
-      <main className="max-w-[1280px] mx-auto px-6 lg:px-12 py-16 space-y-24">
-        {tab === "mission" && (
-          <>
-            {/* White Hero */}
-            <section className="space-y-8 max-w-4xl">
-              <p className="eyebrow">Claim-Centric Research</p>
-              <h1 className="text-5xl sm:text-[72px] font-light leading-[1.02] tracking-[-0.03em]">
-                Verify complex claims with independent evidence.
-              </h1>
-
-              <div className="flex flex-col sm:flex-row gap-3 pt-2">
-                <input
-                  value={topic}
-                  onChange={(e) => setTopic(e.target.value)}
-                  className="flex-1 bg-white border border-[#e5e5e5] rounded-[8px] px-4 py-3 text-base focus:outline-none focus:border-black"
-                  placeholder="Enter a topic to investigate..."
-                />
-                <div className="flex items-center gap-2">
-                  {(["quick", "standard", "deep"] as const).map((d) => (
-                    <button
-                      key={d}
-                      onClick={() => setDepth(d)}
-                      className={`px-4 py-3 rounded-[50px] text-xs font-mono uppercase transition ${
-                        depth === d ? "bg-black text-white" : "bg-[#f5f5f5] text-black"
-                      }`}
-                    >
-                      {d}
-                    </button>
-                  ))}
-                  <button onClick={startRun} disabled={isLaunching} className="btn-primary py-3 px-6">
-                    <Play className="w-3.5 h-3.5 fill-current" /> {isLaunching ? "Running" : "Run"}
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2">
-                {SAMPLE_TOPICS.map((sample) => (
-                  <button
-                    key={sample}
-                    onClick={() => setTopic(sample)}
-                    className="btn-secondary text-xs py-1.5 px-4"
-                  >
-                    {sample}
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            {/* Lime Color-Block Section: 9-Agent Pipeline & Live Stream */}
-            <section className="block-lime space-y-8">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <p className="eyebrow">Pipeline</p>
-                  <h2 className="text-2xl font-medium tracking-tight mt-1">
-                    Live agent execution &amp; event ledger
-                  </h2>
-                </div>
-                <span className="px-3 py-1 rounded-[50px] bg-black text-white font-mono text-xs uppercase">
-                  {activeRun?.status || "IDLE"}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 sm:grid-cols-9 gap-2">
-                {PIPELINE_AGENTS.map((agent) => {
-                  const active = activeAgents.has(agent) || activeRun?.status === "done";
-                  return (
-                    <div
-                      key={agent}
-                      className={`px-2 py-2.5 rounded-[8px] text-center font-mono text-[11px] uppercase border ${
-                        active ? "bg-black text-white border-black" : "bg-white/60 text-black border-black/20"
-                      }`}
-                    >
-                      {agent}
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="bg-white rounded-[16px] p-5 border border-black/10 space-y-2 max-h-72 overflow-y-auto font-mono text-xs">
-                {events.length === 0 ? (
-                  <p className="py-6 text-center">Select a run or launch an investigation to stream events.</p>
-                ) : (
-                  events.map((ev, i) => (
-                    <div key={i} className="flex items-center justify-between gap-4 py-2 border-b border-[#efefef] last:border-0">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="px-2 py-0.5 rounded bg-black text-white uppercase shrink-0">
-                          {ev.agent_name}
-                        </span>
-                        <span className="truncate">{ev.event_type}</span>
-                      </div>
-                      <span className="truncate max-w-xs">{JSON.stringify(ev.payload)}</span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </section>
-
-            {/* How AXIOM Works (Plain-English Guide) */}
-            <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 border-t border-[#e5e5e5] pt-12">
-              {[
-                {
-                  step: "01 / PLAN",
-                  title: "Splits your question",
-                  desc: "Breaks complex topics into focused sub-questions so nothing is missed.",
-                },
-                {
-                  step: "02 / VERIFY",
-                  title: "2-Source Rule",
-                  desc: "A claim is only marked Verified if at least 2 independent sources agree.",
-                },
-                {
-                  step: "03 / COMPARE",
-                  title: "Flags conflicts",
-                  desc: "Instead of hiding disagreements, AXIOM classifies why sources conflict.",
-                },
-                {
-                  step: "04 / AUDIT",
-                  title: "No evidence, no sentence",
-                  desc: "Every quote is re-checked against the source. Hallucinations are deleted.",
-                },
-              ].map((item) => (
-                <div key={item.step} className="space-y-2">
-                  <p className="eyebrow">{item.step}</p>
-                  <h3 className="text-lg font-medium tracking-tight">{item.title}</h3>
-                  <p className="text-sm leading-relaxed">{item.desc}</p>
-                </div>
-              ))}
-            </section>
-
-            {/* Cream Color-Block Section: Run History */}
-            <section className="block-cream space-y-6">
-              <div>
-                <p className="eyebrow">Archive</p>
-                <h2 className="text-2xl font-medium tracking-tight mt-1">Recent investigations</h2>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {runs.map((r) => {
-                  const selected = activeRun?.id === r.id;
-                  const trustPct = r.trust_score !== null ? Math.round(r.trust_score * 100) : null;
-                  return (
-                    <button
-                      key={r.id}
-                      onClick={() => setActiveRun(r)}
-                      className={`text-left p-6 rounded-[16px] border transition ${
-                        selected ? "bg-black text-white border-black" : "bg-white text-black border-[#e5e5e5]"
-                      }`}
-                    >
-                      <div className="text-base font-medium line-clamp-2">{r.topic}</div>
-                      <div className="flex items-center justify-between font-mono text-xs uppercase mt-4">
-                        <span>{r.status}</span>
-                        <span>Trust: {trustPct !== null ? `${trustPct}%` : "—"}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          </>
-        )}
-
-        {tab === "evidence" && (
-          <section className="block-lilac space-y-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="eyebrow">Evidence Graph</p>
-                <h2 className="text-3xl font-light tracking-tight mt-1">{activeRun?.topic}</h2>
-              </div>
-              <div className="flex gap-3 font-mono text-xs uppercase">
-                <span className="px-3 py-1 rounded-[50px] bg-[#d2ff72] border border-black">Verified</span>
-                <span className="px-3 py-1 rounded-[50px] bg-[#fdf6e9] border border-black">Partial</span>
-                <span className="px-3 py-1 rounded-[50px] bg-[#ffb4a2] border border-black">Disputed</span>
-                <span className="px-3 py-1 rounded-[50px] bg-[#f5f5f5] border border-black">Source</span>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[600px]">
-              <div className="lg:col-span-2 bg-white rounded-[16px] border border-black overflow-hidden">
-                <ReactFlow nodes={nodes} edges={edges} onNodeClick={(_, node) => setSelectedNode(node)} fitView>
-                  <Background color="#e5e5e5" gap={20} />
-                  <Controls />
-                </ReactFlow>
-              </div>
-
-              <div className="bg-white rounded-[16px] border border-black p-6 overflow-y-auto space-y-4">
-                <p className="eyebrow">Node Inspector</p>
-                {selectedNode ? (
-                  <div className="space-y-4">
-                    <p className="text-base font-medium">
-                      {String(selectedNode.data.text || selectedNode.data.title || selectedNode.data.label)}
-                    </p>
-                    {selectedNode.data.url && (
-                      <a
-                        href={String(selectedNode.data.url)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-mono text-xs underline"
-                      >
-                        {String(selectedNode.data.domain)} <ArrowUpRight className="w-3.5 h-3.5" />
-                      </a>
-                    )}
-                    <pre className="text-xs font-mono bg-[#f5f5f5] p-4 rounded-[8px] whitespace-pre-wrap">
-                      {JSON.stringify(selectedNode.data, null, 2)}
-                    </pre>
-                  </div>
-                ) : (
-                  <p className="text-sm">Click any claim or source node to inspect quotes and credibility.</p>
-                )}
-              </div>
+      {/* LANDING PAGE */}
+      {tab === "home" && (
+        <main className="max-w-[1280px] mx-auto px-6 lg:px-12 py-16 space-y-24">
+          {/* White Hero */}
+          <section className="space-y-8 max-w-4xl pt-4">
+            <p className="eyebrow">Claim-Centric Multi-Agent Research</p>
+            <h1 className="text-5xl sm:text-[86px] font-light leading-[1.0] tracking-[-0.02em]">
+              Research that proves every sentence.
+            </h1>
+            <p className="text-xl font-light leading-[1.4] max-w-2xl">
+              Most AI tools search and summarize. AXIOM builds a shared Evidence Graph—verifying claims across independent sources, surfacing conflicts, and auditing every quote.
+            </p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <button onClick={() => setTab("mission")} className="btn-primary text-base px-7 py-3.5">
+                Start investigating
+              </button>
+              <button onClick={() => setTab("report")} className="btn-secondary text-base px-7 py-3.5">
+                Inspect demo report
+              </button>
             </div>
           </section>
-        )}
 
-        {tab === "report" && (
-          <div className="space-y-16">
-            <section className="flex flex-wrap items-end justify-between gap-6 border-b border-[#e5e5e5] pb-8">
-              <div className="space-y-2 max-w-3xl">
-                <p className="eyebrow">Final Report</p>
-                <h1 className="text-4xl sm:text-5xl font-light tracking-tight">{activeRun?.topic}</h1>
-              </div>
-              {activeRun && (
-                <div className="flex flex-wrap items-center gap-2">
-                  {activeRun.trust_score !== null && (
-                    <span className="px-4 py-2 rounded-[50px] bg-[#d2ff72] font-mono text-xs uppercase font-medium">
-                      Trust {Math.round(activeRun.trust_score * 100)}%
-                    </span>
-                  )}
-                  {["md", "json", "pdf"].map((fmt) => (
-                    <a
-                      key={fmt}
-                      href={`${API_URL}/api/runs/${activeRun.id}/export/${fmt}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="btn-secondary text-xs py-2 px-4"
-                    >
-                      <Download className="w-3.5 h-3.5" /> {fmt.toUpperCase()}
-                    </a>
-                  ))}
-                </div>
-              )}
-            </section>
+          {/* Lime Color-Block Section */}
+          <section className="block-lime space-y-6">
+            <p className="eyebrow">01 / Multi-Agent Pipeline</p>
+            <h2 className="text-3xl sm:text-[48px] font-light leading-[1.1] tracking-[-0.02em] max-w-3xl">
+              Nine specialized agents. One shared source of truth.
+            </h2>
+            <p className="text-lg font-light max-w-2xl leading-[1.45]">
+              A Planner splits your question into sub-questions. Parallel Researchers fetch clean text. Claim Extractors, Credibility Scorers, Verifiers, and a Red-Team Critic all write to one PostgreSQL + pgvector Evidence Graph.
+            </p>
+          </section>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
-              <div className="lg:col-span-2 space-y-10">
-                {sections.map((sec) => (
-                  <article key={sec.id} className="space-y-3 border-b border-[#efefef] pb-8">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-2xl font-medium tracking-tight">{sec.title || sec.section_type}</h2>
-                      <span className="font-mono text-xs uppercase">
-                        Confidence {Math.round(sec.section_confidence * 100)}%
-                      </span>
-                    </div>
-                    <p className="text-lg font-light leading-relaxed">{sec.content_md}</p>
-                  </article>
-                ))}
-              </div>
+          {/* Navy Color-Block Section */}
+          <section className="block-navy space-y-6">
+            <p className="eyebrow">02 / Explicit Conflict Detection</p>
+            <h2 className="text-3xl sm:text-[48px] font-light leading-[1.1] tracking-[-0.02em] max-w-3xl">
+              Contradictions surfaced side-by-side, never smoothed over.
+            </h2>
+            <p className="text-lg font-light max-w-2xl leading-[1.45]">
+              When studies disagree, AXIOM clusters competing claims and classifies the exact cause—methodology, date, definition, data, or genuine scientific disagreement.
+            </p>
+          </section>
 
-              <div className="space-y-6">
-                <div className="border border-[#e5e5e5] rounded-[24px] p-6 space-y-4">
-                  <p className="eyebrow">Claim Breakdown</p>
-                  <div className="h-44">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={claimStats}>
-                        <XAxis dataKey="name" stroke="#000000" fontSize={11} />
-                        <YAxis stroke="#000000" fontSize={11} allowDecimals={false} />
-                        <Tooltip />
-                        <Bar dataKey="count" radius={[6, 6, 0, 0]}>
-                          {claimStats.map((entry, idx) => (
-                            <Cell key={idx} fill={entry.color} />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
+          {/* Coral Color-Block Section */}
+          <section className="bg-[#ffb4a2] text-black rounded-[24px] p-8 sm:p-12 space-y-6">
+            <p className="eyebrow">03 / Citation Auditor</p>
+            <h2 className="text-3xl sm:text-[48px] font-light leading-[1.1] tracking-[-0.02em] max-w-3xl">
+              No evidence, no sentence.
+            </h2>
+            <p className="text-lg font-light max-w-2xl leading-[1.45]">
+              Before a report is finalized, the Citation Auditor re-checks every cited quote against its source text. Unsupported or hallucinated claims are stripped automatically.
+            </p>
+          </section>
+
+          {/* White Template / Topic Grid */}
+          <section className="space-y-8">
+            <div className="space-y-2">
+              <p className="eyebrow">Explore</p>
+              <h2 className="text-3xl font-light tracking-tight">Try a controversial topic</h2>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {SAMPLE_TOPICS.map((sample) => (
+                <button
+                  key={sample}
+                  onClick={() => {
+                    setTopic(sample);
+                    setTab("mission");
+                  }}
+                  className="bg-[#f5f5f5] hover:bg-[#ebebeb] text-left p-6 rounded-[8px] space-y-4 transition"
+                >
+                  <p className="eyebrow">Topic</p>
+                  <p className="text-lg font-medium leading-snug">{sample}</p>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          {/* Footer */}
+          <footer className="border-t border-[#e5e5e5] pt-16 pb-8 flex flex-wrap items-center justify-between gap-6">
+            <span className="text-2xl font-bold tracking-tight">AXIOM</span>
+            <div className="flex gap-6 font-mono text-xs uppercase">
+              <button onClick={() => setTab("mission")}>Research</button>
+              <button onClick={() => setTab("evidence")}>Graph</button>
+              <button onClick={() => setTab("report")}>Report</button>
+            </div>
+          </footer>
+        </main>
+      )}
+
+      {/* WORKSPACE TABS */}
+      {tab !== "home" && (
+        <main className="max-w-[1280px] mx-auto px-6 lg:px-12 py-16 space-y-24">
+          {tab === "mission" && (
+            <>
+              <section className="space-y-8 max-w-4xl">
+                <p className="eyebrow">New Investigation</p>
+                <h1 className="text-5xl sm:text-[64px] font-light leading-[1.05] tracking-[-0.02em]">
+                  Launch a multi-agent research run.
+                </h1>
+
+                <div className="flex flex-col sm:flex-row gap-3 pt-2">
+                  <input
+                    value={topic}
+                    onChange={(e) => setTopic(e.target.value)}
+                    className="flex-1 bg-white border border-[#e5e5e5] rounded-[8px] px-4 py-3 text-base focus:outline-none focus:border-black"
+                    placeholder="Enter a topic to investigate..."
+                  />
+                  <div className="flex items-center gap-2">
+                    {(["quick", "standard", "deep"] as const).map((d) => (
+                      <button
+                        key={d}
+                        onClick={() => setDepth(d)}
+                        className={`px-4 py-3 rounded-[50px] text-xs font-mono uppercase transition ${
+                          depth === d ? "bg-black text-white" : "bg-[#f5f5f5] text-black"
+                        }`}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                    <button onClick={startRun} disabled={isLaunching} className="btn-primary py-3 px-6">
+                      <Play className="w-3.5 h-3.5 fill-current" /> {isLaunching ? "Running" : "Run"}
+                    </button>
                   </div>
                 </div>
-              </div>
-            </div>
+              </section>
 
-            {/* Interactive Claims & Evidence Ledger */}
-            <section className="space-y-6 border-t border-[#e5e5e5] pt-12">
+              <section className="block-lime space-y-8">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="eyebrow">Pipeline</p>
+                    <h2 className="text-2xl font-medium tracking-tight mt-1">
+                      Live agent execution &amp; event ledger
+                    </h2>
+                  </div>
+                  <span className="px-3 py-1 rounded-[50px] bg-black text-white font-mono text-xs uppercase">
+                    {activeRun?.status || "IDLE"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 sm:grid-cols-9 gap-2">
+                  {PIPELINE_AGENTS.map((agent) => {
+                    const active = activeAgents.has(agent) || activeRun?.status === "done";
+                    return (
+                      <div
+                        key={agent}
+                        className={`px-2 py-2.5 rounded-[8px] text-center font-mono text-[11px] uppercase border ${
+                          active ? "bg-black text-white border-black" : "bg-white/60 text-black border-black/20"
+                        }`}
+                      >
+                        {agent}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="bg-white rounded-[16px] p-5 border border-black/10 space-y-2 max-h-72 overflow-y-auto font-mono text-xs">
+                  {events.length === 0 ? (
+                    <p className="py-6 text-center">Select a run or launch an investigation to stream events.</p>
+                  ) : (
+                    events.map((ev, i) => (
+                      <div key={i} className="flex items-center justify-between gap-4 py-2 border-b border-[#efefef] last:border-0">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="px-2 py-0.5 rounded bg-black text-white uppercase shrink-0">
+                            {ev.agent_name}
+                          </span>
+                          <span className="truncate">{ev.event_type}</span>
+                        </div>
+                        <span className="truncate max-w-xs">{JSON.stringify(ev.payload)}</span>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </section>
+
+              <section className="block-cream space-y-6">
+                <div>
+                  <p className="eyebrow">Archive</p>
+                  <h2 className="text-2xl font-medium tracking-tight mt-1">Recent investigations</h2>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {runs.map((r) => {
+                    const selected = activeRun?.id === r.id;
+                    const trustPct = r.trust_score !== null ? Math.round(r.trust_score * 100) : null;
+                    return (
+                      <button
+                        key={r.id}
+                        onClick={() => setActiveRun(r)}
+                        className={`text-left p-6 rounded-[16px] border transition ${
+                          selected ? "bg-black text-white border-black" : "bg-white text-black border-[#e5e5e5]"
+                        }`}
+                      >
+                        <div className="text-base font-medium line-clamp-2">{r.topic}</div>
+                        <div className="flex items-center justify-between font-mono text-xs uppercase mt-4">
+                          <span>{r.status}</span>
+                          <span>Trust: {trustPct !== null ? `${trustPct}%` : "—"}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            </>
+          )}
+
+          {tab === "evidence" && (
+            <section className="block-lilac space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
-                  <p className="eyebrow">Evidence Ledger</p>
+                  <p className="eyebrow">Evidence Graph</p>
+                  <h2 className="text-3xl font-light tracking-tight mt-1">{activeRun?.topic}</h2>
+                </div>
+                <div className="flex gap-3 font-mono text-xs uppercase">
+                  <span className="px-3 py-1 rounded-[50px] bg-[#d2ff72] border border-black">Verified</span>
+                  <span className="px-3 py-1 rounded-[50px] bg-[#fdf6e9] border border-black">Partial</span>
+                  <span className="px-3 py-1 rounded-[50px] bg-[#ffb4a2] border border-black">Disputed</span>
+                  <span className="px-3 py-1 rounded-[50px] bg-[#f5f5f5] border border-black">Source</span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[600px]">
+                <div className="lg:col-span-2 bg-white rounded-[16px] border border-black overflow-hidden">
+                  <ReactFlow nodes={nodes} edges={edges} onNodeClick={(_, node) => setSelectedNode(node)} fitView>
+                    <Background color="#e5e5e5" gap={20} />
+                    <Controls />
+                  </ReactFlow>
+                </div>
+
+                <div className="bg-white rounded-[16px] border border-black p-6 overflow-y-auto space-y-4">
+                  <p className="eyebrow">Node Inspector</p>
+                  {selectedNode ? (
+                    <div className="space-y-4">
+                      <p className="text-base font-medium">
+                        {String(selectedNode.data.text || selectedNode.data.title || selectedNode.data.label)}
+                      </p>
+                      {selectedNode.data.url && (
+                        <a
+                          href={String(selectedNode.data.url)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-xs underline"
+                        >
+                          {String(selectedNode.data.domain)} <ArrowUpRight className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                      <pre className="text-xs font-mono bg-[#f5f5f5] p-4 rounded-[8px] whitespace-pre-wrap">
+                        {JSON.stringify(selectedNode.data, null, 2)}
+                      </pre>
+                    </div>
+                  ) : (
+                    <p className="text-sm">Click any claim or source node to inspect quotes and credibility.</p>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {tab === "report" && (
+            <div className="space-y-16">
+              <section className="flex flex-wrap items-end justify-between gap-6 border-b border-[#e5e5e5] pb-8">
+                <div className="space-y-2 max-w-3xl">
+                  <p className="eyebrow">Final Report</p>
+                  <h1 className="text-4xl sm:text-5xl font-light tracking-tight">{activeRun?.topic}</h1>
+                </div>
+                {activeRun && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeRun.trust_score !== null && (
+                      <span className="px-4 py-2 rounded-[50px] bg-[#d2ff72] font-mono text-xs uppercase font-medium">
+                        Trust {Math.round(activeRun.trust_score * 100)}%
+                      </span>
+                    )}
+                    {["md", "json", "pdf"].map((fmt) => (
+                      <a
+                        key={fmt}
+                        href={`${API_URL}/api/runs/${activeRun.id}/export/${fmt}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="btn-secondary text-xs py-2 px-4"
+                      >
+                        <Download className="w-3.5 h-3.5" /> {fmt.toUpperCase()}
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </section>
+
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-12">
+                <div className="lg:col-span-2 space-y-10">
+                  {sections.map((sec) => (
+                    <article key={sec.id} className="space-y-3 border-b border-[#efefef] pb-8">
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-2xl font-medium tracking-tight">{sec.title || sec.section_type}</h2>
+                        <span className="font-mono text-xs uppercase">
+                          Confidence {Math.round(sec.section_confidence * 100)}%
+                        </span>
+                      </div>
+                      <p className="text-lg font-light leading-relaxed">{sec.content_md}</p>
+                    </article>
+                  ))}
+                </div>
+
+                <div className="space-y-6">
+                  <div className="border border-[#e5e5e5] rounded-[24px] p-6 space-y-4">
+                    <p className="eyebrow">Claim Breakdown</p>
+                    <div className="h-44">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={claimStats}>
+                          <XAxis dataKey="name" stroke="#000000" fontSize={11} />
+                          <YAxis stroke="#000000" fontSize={11} allowDecimals={false} />
+                          <Tooltip />
+                          <Bar dataKey="count" radius={[6, 6, 0, 0]}>
+                            {claimStats.map((entry, idx) => (
+                              <Cell key={idx} fill={entry.color} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <section className="space-y-6 border-t border-[#e5e5e5] pt-12">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="eyebrow">Evidence Ledger</p>
+                    <h2 className="text-2xl font-medium tracking-tight mt-1">
+                      All Extracted Claims ({claims.length})
+                    </h2>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {["all", "verified", "partial", "disputed", "unverified"].map((st) => (
+                      <button
+                        key={st}
+                        onClick={() => setClaimFilter(st)}
+                        className={`px-3.5 py-1.5 rounded-[50px] font-mono text-xs uppercase transition ${
+                          claimFilter === st ? "bg-black text-white" : "bg-[#f5f5f5] text-black"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {claims
+                    .filter((c) => claimFilter === "all" || c.status === claimFilter)
+                    .slice(0, 12)
+                    .map((c) => (
+                      <div key={c.id} className="border border-[#e5e5e5] rounded-[16px] p-5 space-y-3 bg-white">
+                        <div className="flex items-center justify-between font-mono text-xs uppercase">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-[50px] ${
+                              c.status === "verified"
+                                ? "bg-[#d2ff72]"
+                                : c.status === "disputed"
+                                ? "bg-[#ffb4a2]"
+                                : "bg-[#fdf6e9]"
+                            }`}
+                          >
+                            {c.status}
+                          </span>
+                          <span>Confidence {Math.round(c.confidence * 100)}%</span>
+                        </div>
+                        <p className="text-base font-medium leading-snug">{c.text}</p>
+                        {c.evidence_items?.slice(0, 2).map((ev) => (
+                          <div key={ev.id} className="bg-[#f5f5f5] rounded-[8px] p-3 text-xs space-y-1">
+                            <p className="italic">&ldquo;{ev.quote}&rdquo;</p>
+                            {ev.source && (
+                              <div className="flex items-center justify-between font-mono text-[11px]">
+                                <span>{ev.source.domain} ({ev.source.credibility_score}/100)</span>
+                                <a href={ev.source.url} target="_blank" rel="noreferrer" className="underline">
+                                  Source
+                                </a>
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                </div>
+              </section>
+
+              <section className="block-cream space-y-6">
+                <div>
+                  <p className="eyebrow">Sources</p>
                   <h2 className="text-2xl font-medium tracking-tight mt-1">
-                    All Extracted Claims ({claims.length})
+                    Source Reliability Appendix ({sources.length})
                   </h2>
                 </div>
-                <div className="flex flex-wrap gap-2">
-                  {["all", "verified", "partial", "disputed", "unverified"].map((st) => (
-                    <button
-                      key={st}
-                      onClick={() => setClaimFilter(st)}
-                      className={`px-3.5 py-1.5 rounded-[50px] font-mono text-xs uppercase transition ${
-                        claimFilter === st ? "bg-black text-white" : "bg-[#f5f5f5] text-black"
-                      }`}
-                    >
-                      {st}
-                    </button>
+                <div className="bg-white rounded-[16px] border border-[#e5e5e5] overflow-hidden">
+                  <div className="grid grid-cols-12 gap-2 px-4 py-3 border-b border-[#e5e5e5] font-mono text-xs uppercase">
+                    <span className="col-span-5">Source</span>
+                    <span className="col-span-3">Domain</span>
+                    <span className="col-span-2">Type</span>
+                    <span className="col-span-2 text-right">Score</span>
+                  </div>
+                  {sources.map((s) => (
+                    <div key={s.id} className="grid grid-cols-12 gap-2 px-4 py-3 border-b border-[#efefef] last:border-0 text-sm items-center">
+                      <a href={s.url} target="_blank" rel="noreferrer" className="col-span-5 font-medium underline truncate">
+                        {s.title}
+                      </a>
+                      <span className="col-span-3 font-mono text-xs truncate">{s.domain}</span>
+                      <span className="col-span-2 font-mono text-xs uppercase">{s.source_type}</span>
+                      <span className="col-span-2 font-mono text-xs text-right font-semibold">{s.credibility_score}/100</span>
+                    </div>
                   ))}
                 </div>
-              </div>
+              </section>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {claims
-                  .filter((c) => claimFilter === "all" || c.status === claimFilter)
-                  .slice(0, 12)
-                  .map((c) => (
-                    <div key={c.id} className="border border-[#e5e5e5] rounded-[16px] p-5 space-y-3 bg-white">
-                      <div className="flex items-center justify-between font-mono text-xs uppercase">
-                        <span
-                          className={`px-2.5 py-0.5 rounded-[50px] ${
-                            c.status === "verified"
-                              ? "bg-[#d2ff72]"
-                              : c.status === "disputed"
-                              ? "bg-[#ffb4a2]"
-                              : "bg-[#fdf6e9]"
-                          }`}
-                        >
-                          {c.status}
-                        </span>
-                        <span>Confidence {Math.round(c.confidence * 100)}%</span>
+              <section className="block-navy space-y-6">
+                <div>
+                  <p className="eyebrow">Disputed Claims</p>
+                  <h2 className="text-3xl font-light tracking-tight mt-1">Detected Conflicts</h2>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {conflicts.map((cf) => (
+                    <div key={cf.id} className="bg-white/10 rounded-[16px] p-6 space-y-3">
+                      <div className="flex justify-between font-mono text-xs uppercase">
+                        <span>{cf.cause}</span>
+                        <span>{cf.severity}</span>
                       </div>
-                      <p className="text-base font-medium leading-snug">{c.text}</p>
-                      {c.evidence_items?.slice(0, 2).map((ev) => (
-                        <div key={ev.id} className="bg-[#f5f5f5] rounded-[8px] p-3 text-xs space-y-1">
-                          <p className="italic">&ldquo;{ev.quote}&rdquo;</p>
-                          {ev.source && (
-                            <div className="flex items-center justify-between font-mono text-[11px]">
-                              <span>{ev.source.domain} ({ev.source.credibility_score}/100)</span>
-                              <a href={ev.source.url} target="_blank" rel="noreferrer" className="underline">
-                                Source
-                              </a>
-                            </div>
-                          )}
-                        </div>
-                      ))}
+                      <p className="text-sm leading-relaxed">{cf.explanation}</p>
                     </div>
                   ))}
-              </div>
-            </section>
-
-            {/* Source Reliability Appendix */}
-            <section className="block-cream space-y-6">
-              <div>
-                <p className="eyebrow">Sources</p>
-                <h2 className="text-2xl font-medium tracking-tight mt-1">
-                  Source Reliability Appendix ({sources.length})
-                </h2>
-              </div>
-              <div className="bg-white rounded-[16px] border border-[#e5e5e5] overflow-hidden">
-                <div className="grid grid-cols-12 gap-2 px-4 py-3 border-b border-[#e5e5e5] font-mono text-xs uppercase">
-                  <span className="col-span-5">Source</span>
-                  <span className="col-span-3">Domain</span>
-                  <span className="col-span-2">Type</span>
-                  <span className="col-span-2 text-right">Score</span>
                 </div>
-                {sources.map((s) => (
-                  <div key={s.id} className="grid grid-cols-12 gap-2 px-4 py-3 border-b border-[#efefef] last:border-0 text-sm items-center">
-                    <a href={s.url} target="_blank" rel="noreferrer" className="col-span-5 font-medium underline truncate">
-                      {s.title}
-                    </a>
-                    <span className="col-span-3 font-mono text-xs truncate">{s.domain}</span>
-                    <span className="col-span-2 font-mono text-xs uppercase">{s.source_type}</span>
-                    <span className="col-span-2 font-mono text-xs text-right font-semibold">{s.credibility_score}/100</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {/* Navy Color-Block Section: Conflicts */}
-            <section className="block-navy space-y-6">
-              <div>
-                <p className="eyebrow">Disputed Claims</p>
-                <h2 className="text-3xl font-light tracking-tight mt-1">Detected Conflicts</h2>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {conflicts.map((cf) => (
-                  <div key={cf.id} className="bg-white/10 rounded-[16px] p-6 space-y-3">
-                    <div className="flex justify-between font-mono text-xs uppercase">
-                      <span>{cf.cause}</span>
-                      <span>{cf.severity}</span>
-                    </div>
-                    <p className="text-sm leading-relaxed">{cf.explanation}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
-          </div>
-        )}
-      </main>
+              </section>
+            </div>
+          )}
+        </main>
+      )}
     </div>
   );
 }
