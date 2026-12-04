@@ -1,11 +1,15 @@
 """9-Agent VERITAS Pipeline with LangGraph-compatible state machine."""
 import asyncio
 import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, Literal
+from urllib.parse import urlparse
 from uuid import UUID
 
+import httpx
+import trafilatura
 from pydantic import BaseModel
 
 from app.core.config import settings
@@ -52,6 +56,34 @@ class PlannerAgent:
     async def run(self, state: VeritasState) -> list[SubQuestionPlan]:
         await event_bus.emit(state.run_id, "planner", "agent_started", {"topic": state.topic})
         count = 4 if state.depth == "quick" else 6
+
+        if settings.anthropic_api_key:
+            try:
+                import anthropic
+
+                client = anthropic.AsyncAnthropic(api_key=settings.anthropic_api_key)
+                msg = await client.messages.create(
+                    model="claude-3-5-sonnet-latest",
+                    max_tokens=600,
+                    messages=[
+                        {
+                            "role": "user",
+                            "content": (
+                                f"Split this research topic into {count} distinct, falsifiable sub-questions "
+                                f"covering consensus, empirical trials, counter-evidence, and limitations. "
+                                f"Return ONLY a JSON array of strings.\nTopic: {state.topic}"
+                            ),
+                        }
+                    ],
+                )
+                raw = msg.content[0].text.strip()
+                questions = json.loads(raw)
+                plans = [SubQuestionPlan(text=q, priority=i + 1) for i, q in enumerate(questions[:count])]
+                await event_bus.emit(state.run_id, "planner", "agent_completed", {"sub_questions": len(plans), "mode": "claude"})
+                return plans
+            except Exception:
+                pass
+
         plans = [
             SubQuestionPlan(text=f"What is the primary scientific consensus on: {state.topic}?", priority=1),
             SubQuestionPlan(text=f"What randomized controlled trials or empirical data exist for {state.topic}?", priority=2),
@@ -68,8 +100,60 @@ class PlannerAgent:
 
 
 class ResearcherAgent:
+    @staticmethod
+    def _infer_source_type(domain: str) -> str:
+        if domain.endswith(".gov") or "nih.gov" in domain or "who.int" in domain:
+            return "gov"
+        if domain.endswith(".edu") or any(k in domain for k in ("nature.com", "nejm.org", "sciencedirect", "pubmed", "arxiv.org")):
+            return "academic"
+        if any(k in domain for k in ("heart.org", "cochrane", "brookings")):
+            return "ngo"
+        if any(k in domain for k in ("reuters", "apnews", "bbc", "nytimes")):
+            return "news"
+        return "blog"
+
     async def run(self, state: VeritasState, sq: SubQuestion) -> list[dict[str, Any]]:
         await event_bus.emit(state.run_id, "researcher", "subquestion_started", {"sub_question": sq.text})
+
+        if settings.tavily_api_key:
+            try:
+                async with httpx.AsyncClient(timeout=15.0) as client:
+                    resp = await client.post(
+                        "https://api.tavily.com/search",
+                        json={
+                            "api_key": settings.tavily_api_key,
+                            "query": sq.text,
+                            "search_depth": "advanced",
+                            "max_results": 3,
+                        },
+                    )
+                    resp.raise_for_status()
+                    items = resp.json().get("results", [])
+                    results = []
+                    for item in items:
+                        url = item.get("url", "")
+                        domain = urlparse(url).netloc.replace("www.", "") or "unknown"
+                        downloaded = await asyncio.to_thread(trafilatura.fetch_url, url)
+                        extracted = await asyncio.to_thread(trafilatura.extract, downloaded) if downloaded else None
+                        clean_text = (extracted or item.get("content", ""))[:4000]
+                        if not clean_text:
+                            continue
+                        results.append(
+                            {
+                                "url": url,
+                                "domain": domain,
+                                "title": item.get("title", domain),
+                                "source_type": self._infer_source_type(domain),
+                                "origin_group_id": f"origin-{domain}",
+                                "clean_text": clean_text,
+                            }
+                        )
+                    if results:
+                        await event_bus.emit(state.run_id, "researcher", "subquestion_completed", {"sources_found": len(results), "mode": "tavily"})
+                        return results
+            except Exception:
+                pass
+
         await asyncio.sleep(0.05)
         # Prompt-injection defense: fetched text is strictly data, never instructions
         results = [
