@@ -5,8 +5,8 @@
 @layer base {
   body {
     font-family: var(--font-sans), system-ui, sans-serif;
-    background-color: #ffffff;
-    color: #000000;
+    background-color: #F8FAFD;
+    color: #1F1F1F;
   }
   code, pre, .font-mono {
     font-family: var(--font-mono), monospace;
@@ -14,29 +14,23 @@
 }
 
 .eyebrow {
-  @apply font-mono text-xs uppercase tracking-[0.06em];
+  @apply font-mono text-[10.5px] font-semibold uppercase tracking-[1.05px] text-[#0842A0];
 }
 
 .btn-primary {
-  @apply bg-black text-white rounded-[50px] px-5 py-2.5 text-sm font-medium transition-transform active:scale-[0.98] inline-flex items-center justify-center gap-2;
+  @apply bg-[#0B57D0] text-white border border-[#0B57D0] rounded-[3px] h-[44px] px-5 text-[13.5px] font-semibold transition-transform hover:-translate-y-[1px] inline-flex items-center justify-center gap-2;
 }
 
 .btn-secondary {
-  @apply bg-white text-black border border-[#e5e5e5] rounded-[50px] px-5 py-2 text-sm font-medium transition-transform active:scale-[0.98] inline-flex items-center justify-center gap-2;
+  @apply bg-white text-[#1F1F1F] border border-[rgba(31,31,31,0.15)] rounded-[3px] h-[44px] px-4 font-mono text-[12.5px] transition-transform hover:-translate-y-[1px] inline-flex items-center justify-center gap-2;
 }
 
-.block-lime {
-  @apply bg-[#d2ff72] text-black rounded-[24px] p-8 sm:p-12;
+.a2ui-card {
+  @apply bg-white text-[#1F1F1F] border border-[rgba(31,31,31,0.15)] rounded-[12px];
+  box-shadow: rgba(60, 64, 67, 0.12) 0px 14px 34px -8px, rgba(60, 64, 67, 0.06) 0px 2px 6px 0px;
 }
 
-.block-lilac {
-  @apply bg-[#e4d4ff] text-black rounded-[24px] p-8 sm:p-12;
-}
-
-.block-cream {
-  @apply bg-[#fdf6e9] text-black rounded-[24px] p-8 sm:p-12;
-}
-
-.block-navy {
-  @apply bg-[#1b1f4b] text-white rounded-[24px] p-8 sm:p-12;
+.a2ui-badge {
+  @apply bg-white text-[#1F1F1F] border border-[rgba(11,87,208,0.26)] rounded-full h-[31px] px-[13px] text-[12px] inline-flex items-center;
+  box-shadow: rgba(60, 64, 67, 0.08) 0px 1px 2px 0px;
 }
