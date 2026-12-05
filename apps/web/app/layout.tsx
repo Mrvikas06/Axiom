@@ -1,19 +1,23 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono } from "next/font/google";
+import { Manrope, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-const jetbrainsMono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-sans" });
+const ibmPlexMono = IBM_Plex_Mono({
+  subsets: ["latin"],
+  weight: ["400", "600", "700"],
+  variable: "--font-mono",
+});
 
 export const metadata: Metadata = {
-  title: "AXIOM — Evidence-Backed Research",
+  title: "AXIOM — Agentic Evidence & Verification",
   description: "Claim-centric multi-agent research, verification, and conflict detection.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${jetbrainsMono.variable}`}>
-      <body className="min-h-screen bg-white text-black font-sans antialiased selection:bg-[#d2ff72] selection:text-black">
+    <html lang="en" className={`${manrope.variable} ${ibmPlexMono.variable}`}>
+      <body className="min-h-screen bg-[#F8FAFD] text-[#1F1F1F] font-sans antialiased selection:bg-[#0B57D0]/15 selection:text-[#0B57D0]">
         {children}
       </body>
     </html>
