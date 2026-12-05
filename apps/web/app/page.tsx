@@ -1,29 +1,32 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { ReactFlow, Background, Controls, Node, Edge } from "@xyflow/react";
+import { ReactFlow, Background, Controls, MiniMap, Node, Edge } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
-import { ArrowUpRight, Download, Play } from "lucide-react";
+import { ArrowUpRight, Download, Play, Search } from "lucide-react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 const PIPELINE_AGENTS = [
-  "planner",
-  "researcher",
-  "extractor",
-  "scorer",
-  "verifier",
-  "conflict",
-  "critic",
-  "writer",
-  "auditor",
+  { name: "planner", role: "Splits topic into sub-questions" },
+  { name: "researcher", role: "Fetches & cleans web sources" },
+  { name: "extractor", role: "Extracts atomic claims & quotes" },
+  { name: "scorer", role: "Scores domain credibility 0–100" },
+  { name: "verifier", role: "Enforces 2-independent-origin rule" },
+  { name: "conflict", role: "Classifies contradiction causes" },
+  { name: "critic", role: "Hunts gaps & weak sources" },
+  { name: "writer", role: "Synthesizes from verified nodes" },
+  { name: "auditor", role: "Strips any unverified quote" },
 ];
 
 const SAMPLE_TOPICS = [
-  "Does intermittent fasting improve longevity?",
-  "Do seed oils cause chronic inflammation in humans?",
-  "Is nuclear power safer per TWh than solar and wind?",
+  { tag: "Health", title: "Does intermittent fasting improve longevity?" },
+  { tag: "Nutrition", title: "Do seed oils cause chronic inflammation in humans?" },
+  { tag: "Energy", title: "Is nuclear power safer per TWh than solar and wind?" },
+  { tag: "Work", title: "Does remote work reduce or increase engineering productivity?" },
+  { tag: "Biology", title: "Are microplastics crossing the human blood-brain barrier?" },
+  { tag: "AI", title: "Do reasoning models reduce hallucination rates in clinical QA?" },
 ];
 
 interface Run {
@@ -77,7 +80,7 @@ interface ClaimItem {
 }
 
 export default function AxiomPage() {
-  const [tab, setTab] = useState<"home" | "mission" | "evidence" | "report">("home");
+  const [tab, setTab] = useState<"home" | "mission" | "evidence" | "claims" | "report" | "settings">("home");
   const [runs, setRuns] = useState<Run[]>([]);
   const [activeRun, setActiveRun] = useState<Run | null>(null);
   const [topic, setTopic] = useState("Does intermittent fasting improve longevity?");
@@ -91,6 +94,8 @@ export default function AxiomPage() {
   const [claims, setClaims] = useState<ClaimItem[]>([]);
   const [sources, setSources] = useState<SourceItem[]>([]);
   const [claimFilter, setClaimFilter] = useState<string>("all");
+  const [claimSearch, setClaimSearch] = useState<string>("");
+  const [budgetTokens, setBudgetTokens] = useState<number>(120000);
   const [isLaunching, setIsLaunching] = useState(false);
 
   const loadRuns = async () => {
@@ -183,7 +188,7 @@ export default function AxiomPage() {
       const res = await fetch(`${API_URL}/api/runs`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ topic, depth }),
+        body: JSON.stringify({ topic, depth, budget_tokens: budgetTokens }),
       });
       if (res.ok) {
         const created: Run = await res.json();
@@ -210,40 +215,48 @@ export default function AxiomPage() {
 
   const claimStats = useMemo(() => {
     const counts = { verified: 0, partial: 0, disputed: 0, unverified: 0 };
-    nodes
-      .filter((n) => n.data?.nodeType === "claim")
-      .forEach((n) => {
-        const st = n.data.status as keyof typeof counts;
-        if (st in counts) counts[st] += 1;
-      });
+    claims.forEach((c) => {
+      const st = c.status as keyof typeof counts;
+      if (st in counts) counts[st] += 1;
+    });
     return [
       { name: "Verified", count: counts.verified, color: "#000000" },
       { name: "Partial", count: counts.partial, color: "#525252" },
       { name: "Disputed", count: counts.disputed, color: "#ff2a85" },
       { name: "Unverified", count: counts.unverified, color: "#a3a3a3" },
     ];
-  }, [nodes]);
+  }, [claims]);
+
+  const filteredClaims = useMemo(() => {
+    return claims.filter((c) => {
+      const matchesStatus = claimFilter === "all" || c.status === claimFilter;
+      const matchesSearch = !claimSearch.trim() || c.text.toLowerCase().includes(claimSearch.toLowerCase());
+      return matchesStatus && matchesSearch;
+    });
+  }, [claims, claimFilter, claimSearch]);
 
   return (
     <div className="min-h-screen bg-white text-black">
       {/* Sticky Top Nav (56px) */}
       <header className="sticky top-0 z-30 bg-white border-b border-[#e5e5e5]">
         <div className="max-w-[1280px] mx-auto px-6 lg:px-12 h-14 flex items-center justify-between">
-          <div className="flex items-center gap-8">
+          <div className="flex items-center gap-6">
             <button onClick={() => setTab("home")} className="text-lg font-bold tracking-tight">
               AXIOM
             </button>
-            <nav className="hidden md:flex items-center gap-1">
+            <nav className="hidden lg:flex items-center gap-1">
               {[
                 { id: "home", label: "Overview" },
                 { id: "mission", label: "Research" },
                 { id: "evidence", label: "Graph" },
+                { id: "claims", label: "Claims" },
                 { id: "report", label: "Report" },
+                { id: "settings", label: "Settings" },
               ].map(({ id, label }) => (
                 <button
                   key={id}
                   onClick={() => setTab(id as any)}
-                  className={`px-4 py-1.5 rounded-[50px] text-sm font-medium transition ${
+                  className={`px-3.5 py-1.5 rounded-[50px] text-sm font-medium transition ${
                     tab === id ? "bg-black text-white" : "bg-white text-black hover:bg-[#f5f5f5]"
                   }`}
                 >
@@ -275,59 +288,92 @@ export default function AxiomPage() {
       {/* LANDING PAGE */}
       {tab === "home" && (
         <main className="max-w-[1280px] mx-auto px-6 lg:px-12 py-16 space-y-24">
-          {/* White Hero */}
-          <section className="space-y-8 max-w-4xl pt-4">
-            <p className="eyebrow">Claim-Centric Multi-Agent Research</p>
-            <h1 className="text-5xl sm:text-[86px] font-light leading-[1.0] tracking-[-0.02em]">
+          <section className="space-y-8 max-w-5xl pt-6">
+            <p className="eyebrow text-[11px] tracking-[0.12em]">Claim-Centric Multi-Agent Research</p>
+            <h1 className="text-5xl sm:text-[92px] font-light leading-[0.98] tracking-[-0.03em]">
               Research that proves every sentence.
             </h1>
-            <p className="text-xl font-light leading-[1.4] max-w-2xl">
+            <p className="text-xl sm:text-[22px] font-light leading-[1.4] max-w-2xl">
               Most AI tools search and summarize. AXIOM builds a shared Evidence Graph—verifying claims across independent sources, surfacing conflicts, and auditing every quote.
             </p>
             <div className="flex flex-wrap gap-3 pt-2">
               <button onClick={() => setTab("mission")} className="btn-primary text-base px-7 py-3.5">
                 Start investigating
               </button>
-              <button onClick={() => setTab("report")} className="btn-secondary text-base px-7 py-3.5">
-                Inspect demo report
+              <button onClick={() => setTab("claims")} className="btn-secondary text-base px-7 py-3.5">
+                Browse claim ledger
               </button>
             </div>
           </section>
 
+          {/* 4-Card Core Capabilities Grid */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { tag: "01 / PLAN", title: "Sub-Question Split", desc: "Breaks complex topics into 4–6 falsifiable research angles." },
+              { tag: "02 / VERIFY", title: "2-Origin Rule", desc: "Requires >=2 independent sources before marking a claim Verified." },
+              { tag: "03 / COMPARE", title: "Conflict Classifier", desc: "Labels why studies disagree: methodology, data, date, or definition." },
+              { tag: "04 / AUDIT", title: "Quote Verification", desc: "Re-checks every cited quote against source text and strips failures." },
+            ].map((card) => (
+              <div key={card.tag} className="border border-[#e5e5e5] rounded-[24px] p-6 space-y-3 bg-white">
+                <p className="eyebrow">{card.tag}</p>
+                <h3 className="text-xl font-semibold tracking-tight">{card.title}</h3>
+                <p className="text-sm leading-relaxed">{card.desc}</p>
+              </div>
+            ))}
+          </section>
+
           {/* Lime Color-Block Section */}
-          <section className="block-lime space-y-6">
-            <p className="eyebrow">01 / Multi-Agent Pipeline</p>
-            <h2 className="text-3xl sm:text-[48px] font-light leading-[1.1] tracking-[-0.02em] max-w-3xl">
-              Nine specialized agents. One shared source of truth.
-            </h2>
-            <p className="text-lg font-light max-w-2xl leading-[1.45]">
-              A Planner splits your question into sub-questions. Parallel Researchers fetch clean text. Claim Extractors, Credibility Scorers, Verifiers, and a Red-Team Critic all write to one PostgreSQL + pgvector Evidence Graph.
-            </p>
+          <section className="block-lime space-y-8">
+            <div className="space-y-4 max-w-3xl">
+              <p className="eyebrow">Multi-Agent Pipeline</p>
+              <h2 className="text-3xl sm:text-[48px] font-light leading-[1.1] tracking-[-0.02em]">
+                Nine specialized agents. One shared source of truth.
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {PIPELINE_AGENTS.map((a, idx) => (
+                <div key={a.name} className="bg-white rounded-[16px] p-5 border border-black/10 space-y-1.5">
+                  <p className="eyebrow">0{idx + 1} / {a.name}</p>
+                  <p className="text-sm font-medium">{a.role}</p>
+                </div>
+              ))}
+            </div>
           </section>
 
           {/* Navy Color-Block Section */}
-          <section className="block-navy space-y-6">
-            <p className="eyebrow">02 / Explicit Conflict Detection</p>
-            <h2 className="text-3xl sm:text-[48px] font-light leading-[1.1] tracking-[-0.02em] max-w-3xl">
-              Contradictions surfaced side-by-side, never smoothed over.
-            </h2>
-            <p className="text-lg font-light max-w-2xl leading-[1.45]">
-              When studies disagree, AXIOM clusters competing claims and classifies the exact cause—methodology, date, definition, data, or genuine scientific disagreement.
-            </p>
+          <section className="block-navy space-y-8">
+            <div className="space-y-4 max-w-3xl">
+              <p className="eyebrow">Explicit Conflict Detection</p>
+              <h2 className="text-3xl sm:text-[48px] font-light leading-[1.1] tracking-[-0.02em]">
+                Contradictions surfaced side-by-side, never smoothed over.
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                { cause: "Methodology", desc: "Randomized controlled trials vs. self-reported observational cohorts." },
+                { cause: "Data & Cohort", desc: "Animal model lifespan extension vs. human metabolic biomarker parity." },
+                { cause: "Definition", desc: "Mouse autophagy timelines (16–24h) vs. human fasting kinetics." },
+              ].map((item) => (
+                <div key={item.cause} className="bg-white/10 rounded-[16px] p-6 space-y-2">
+                  <p className="eyebrow">{item.cause}</p>
+                  <p className="text-sm leading-relaxed">{item.desc}</p>
+                </div>
+              ))}
+            </div>
           </section>
 
           {/* Coral Color-Block Section */}
           <section className="bg-[#ffb4a2] text-black rounded-[24px] p-8 sm:p-12 space-y-6">
-            <p className="eyebrow">03 / Citation Auditor</p>
+            <p className="eyebrow">Citation Auditor</p>
             <h2 className="text-3xl sm:text-[48px] font-light leading-[1.1] tracking-[-0.02em] max-w-3xl">
               No evidence, no sentence.
             </h2>
             <p className="text-lg font-light max-w-2xl leading-[1.45]">
-              Before a report is finalized, the Citation Auditor re-checks every cited quote against its source text. Unsupported or hallucinated claims are stripped automatically.
+              Every sentence in the final report maps to a verified Claim ID and Evidence ID. Unsupported or hallucinated claims are stripped automatically before export.
             </p>
           </section>
 
-          {/* White Template / Topic Grid */}
+          {/* 6-Card Topic Explore Grid */}
           <section className="space-y-8">
             <div className="space-y-2">
               <p className="eyebrow">Explore</p>
@@ -336,27 +382,28 @@ export default function AxiomPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {SAMPLE_TOPICS.map((sample) => (
                 <button
-                  key={sample}
+                  key={sample.title}
                   onClick={() => {
-                    setTopic(sample);
+                    setTopic(sample.title);
                     setTab("mission");
                   }}
-                  className="bg-[#f5f5f5] hover:bg-[#ebebeb] text-left p-6 rounded-[8px] space-y-4 transition"
+                  className="bg-[#f5f5f5] hover:bg-[#ebebeb] text-left p-6 rounded-[8px] space-y-3 transition"
                 >
-                  <p className="eyebrow">Topic</p>
-                  <p className="text-lg font-medium leading-snug">{sample}</p>
+                  <p className="eyebrow">{sample.tag}</p>
+                  <p className="text-lg font-medium leading-snug">{sample.title}</p>
                 </button>
               ))}
             </div>
           </section>
 
-          {/* Footer */}
           <footer className="border-t border-[#e5e5e5] pt-16 pb-8 flex flex-wrap items-center justify-between gap-6">
             <span className="text-2xl font-bold tracking-tight">AXIOM</span>
-            <div className="flex gap-6 font-mono text-xs uppercase">
+            <div className="flex flex-wrap gap-6 font-mono text-xs uppercase">
               <button onClick={() => setTab("mission")}>Research</button>
               <button onClick={() => setTab("evidence")}>Graph</button>
+              <button onClick={() => setTab("claims")}>Claims</button>
               <button onClick={() => setTab("report")}>Report</button>
+              <button onClick={() => setTab("settings")}>Settings</button>
             </div>
           </footer>
         </main>
@@ -414,15 +461,15 @@ export default function AxiomPage() {
 
                 <div className="grid grid-cols-3 sm:grid-cols-9 gap-2">
                   {PIPELINE_AGENTS.map((agent) => {
-                    const active = activeAgents.has(agent) || activeRun?.status === "done";
+                    const active = activeAgents.has(agent.name) || activeRun?.status === "done";
                     return (
                       <div
-                        key={agent}
+                        key={agent.name}
                         className={`px-2 py-2.5 rounded-[8px] text-center font-mono text-[11px] uppercase border ${
                           active ? "bg-black text-white border-black" : "bg-white/60 text-black border-black/20"
                         }`}
                       >
-                        {agent}
+                        {agent.name}
                       </div>
                     );
                   })}
@@ -492,15 +539,25 @@ export default function AxiomPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 h-[600px]">
-                <div className="lg:col-span-2 bg-white rounded-[16px] border border-black overflow-hidden">
-                  <ReactFlow nodes={nodes} edges={edges} onNodeClick={(_, node) => setSelectedNode(node)} fitView>
-                    <Background color="#e5e5e5" gap={20} />
-                    <Controls />
-                  </ReactFlow>
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="lg:col-span-2 h-[600px] w-full bg-white rounded-[16px] border border-black overflow-hidden relative">
+                  {nodes.length === 0 ? (
+                    <div className="h-full flex flex-col items-center justify-center p-8 text-center space-y-3">
+                      <p className="eyebrow">No Graph Data</p>
+                      <p className="text-sm max-w-sm">
+                        Select a completed run in the Research tab or launch a new investigation to populate the Evidence Graph.
+                      </p>
+                    </div>
+                  ) : (
+                    <ReactFlow nodes={nodes} edges={edges} onNodeClick={(_, node) => setSelectedNode(node)} fitView>
+                      <Background color="#e5e5e5" gap={20} />
+                      <Controls />
+                      <MiniMap nodeColor="#000000" maskColor="rgba(255,255,255,0.7)" />
+                    </ReactFlow>
+                  )}
                 </div>
 
-                <div className="bg-white rounded-[16px] border border-black p-6 overflow-y-auto space-y-4">
+                <div className="h-[600px] bg-white rounded-[16px] border border-black p-6 overflow-y-auto space-y-4">
                   <p className="eyebrow">Node Inspector</p>
                   {selectedNode ? (
                     <div className="space-y-4">
@@ -525,6 +582,78 @@ export default function AxiomPage() {
                     <p className="text-sm">Click any claim or source node to inspect quotes and credibility.</p>
                   )}
                 </div>
+              </div>
+            </section>
+          )}
+
+          {tab === "claims" && (
+            <section className="space-y-8">
+              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#e5e5e5] pb-6">
+                <div>
+                  <p className="eyebrow">Evidence Ledger</p>
+                  <h1 className="text-4xl font-light tracking-tight mt-1">
+                    Claims &amp; Supporting Quotes ({filteredClaims.length})
+                  </h1>
+                </div>
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="relative">
+                    <Search className="w-4 h-4 absolute left-3 top-3" />
+                    <input
+                      value={claimSearch}
+                      onChange={(e) => setClaimSearch(e.target.value)}
+                      placeholder="Search claims..."
+                      className="pl-9 pr-4 py-2 border border-[#e5e5e5] rounded-[8px] text-sm focus:outline-none focus:border-black"
+                    />
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {["all", "verified", "partial", "disputed", "unverified"].map((st) => (
+                      <button
+                        key={st}
+                        onClick={() => setClaimFilter(st)}
+                        className={`px-3.5 py-2 rounded-[50px] font-mono text-xs uppercase transition ${
+                          claimFilter === st ? "bg-black text-white" : "bg-[#f5f5f5] text-black"
+                        }`}
+                      >
+                        {st}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredClaims.map((c) => (
+                  <div key={c.id} className="border border-[#e5e5e5] rounded-[16px] p-6 space-y-3 bg-white">
+                    <div className="flex items-center justify-between font-mono text-xs uppercase">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-[50px] ${
+                          c.status === "verified"
+                            ? "bg-[#d2ff72]"
+                            : c.status === "disputed"
+                            ? "bg-[#ffb4a2]"
+                            : "bg-[#fdf6e9]"
+                        }`}
+                      >
+                        {c.status}
+                      </span>
+                      <span>Confidence {Math.round(c.confidence * 100)}%</span>
+                    </div>
+                    <p className="text-base font-medium leading-snug">{c.text}</p>
+                    {c.evidence_items?.map((ev) => (
+                      <div key={ev.id} className="bg-[#f5f5f5] rounded-[8px] p-3 text-xs space-y-1">
+                        <p className="italic">&ldquo;{ev.quote}&rdquo;</p>
+                        {ev.source && (
+                          <div className="flex items-center justify-between font-mono text-[11px]">
+                            <span>{ev.source.domain} ({ev.source.credibility_score}/100)</span>
+                            <a href={ev.source.url} target="_blank" rel="noreferrer" className="underline">
+                              Source
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ))}
               </div>
             </section>
           )}
@@ -594,68 +723,6 @@ export default function AxiomPage() {
                 </div>
               </div>
 
-              <section className="space-y-6 border-t border-[#e5e5e5] pt-12">
-                <div className="flex flex-wrap items-center justify-between gap-4">
-                  <div>
-                    <p className="eyebrow">Evidence Ledger</p>
-                    <h2 className="text-2xl font-medium tracking-tight mt-1">
-                      All Extracted Claims ({claims.length})
-                    </h2>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {["all", "verified", "partial", "disputed", "unverified"].map((st) => (
-                      <button
-                        key={st}
-                        onClick={() => setClaimFilter(st)}
-                        className={`px-3.5 py-1.5 rounded-[50px] font-mono text-xs uppercase transition ${
-                          claimFilter === st ? "bg-black text-white" : "bg-[#f5f5f5] text-black"
-                        }`}
-                      >
-                        {st}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {claims
-                    .filter((c) => claimFilter === "all" || c.status === claimFilter)
-                    .slice(0, 12)
-                    .map((c) => (
-                      <div key={c.id} className="border border-[#e5e5e5] rounded-[16px] p-5 space-y-3 bg-white">
-                        <div className="flex items-center justify-between font-mono text-xs uppercase">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-[50px] ${
-                              c.status === "verified"
-                                ? "bg-[#d2ff72]"
-                                : c.status === "disputed"
-                                ? "bg-[#ffb4a2]"
-                                : "bg-[#fdf6e9]"
-                            }`}
-                          >
-                            {c.status}
-                          </span>
-                          <span>Confidence {Math.round(c.confidence * 100)}%</span>
-                        </div>
-                        <p className="text-base font-medium leading-snug">{c.text}</p>
-                        {c.evidence_items?.slice(0, 2).map((ev) => (
-                          <div key={ev.id} className="bg-[#f5f5f5] rounded-[8px] p-3 text-xs space-y-1">
-                            <p className="italic">&ldquo;{ev.quote}&rdquo;</p>
-                            {ev.source && (
-                              <div className="flex items-center justify-between font-mono text-[11px]">
-                                <span>{ev.source.domain} ({ev.source.credibility_score}/100)</span>
-                                <a href={ev.source.url} target="_blank" rel="noreferrer" className="underline">
-                                  Source
-                                </a>
-                              </div>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    ))}
-                </div>
-              </section>
-
               <section className="block-cream space-y-6">
                 <div>
                   <p className="eyebrow">Sources</p>
@@ -701,6 +768,43 @@ export default function AxiomPage() {
                 </div>
               </section>
             </div>
+          )}
+
+          {tab === "settings" && (
+            <section className="space-y-12 max-w-3xl">
+              <div className="space-y-2 border-b border-[#e5e5e5] pb-6">
+                <p className="eyebrow">Configuration</p>
+                <h1 className="text-4xl font-light tracking-tight">Research &amp; Budget Settings</h1>
+              </div>
+
+              <div className="border border-[#e5e5e5] rounded-[24px] p-8 space-y-6">
+                <div className="space-y-2">
+                  <label className="eyebrow block">Token Budget per Run</label>
+                  <input
+                    type="number"
+                    value={budgetTokens}
+                    onChange={(e) => setBudgetTokens(Number(e.target.value))}
+                    className="w-full border border-[#e5e5e5] rounded-[8px] px-4 py-3 text-base"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="eyebrow block">Default Search Depth</label>
+                  <div className="flex gap-2">
+                    {(["quick", "standard", "deep"] as const).map((d) => (
+                      <button
+                        key={d}
+                        onClick={() => setDepth(d)}
+                        className={`px-5 py-2.5 rounded-[50px] font-mono text-xs uppercase ${
+                          depth === d ? "bg-black text-white" : "bg-[#f5f5f5] text-black"
+                        }`}
+                      >
+                        {d}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
           )}
         </main>
       )}
